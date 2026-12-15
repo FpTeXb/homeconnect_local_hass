@@ -337,8 +337,8 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         sel = select_mod.HCDishwasherDelayedStart(desc, self.rd)
         await sel.async_added_to_hass()
 
-        # Default is smart_schedule
-        self.assertEqual(const.DISHWASHER_DELAY_SMART, sel.current_option)
+        # Default is immediate (do not select smart_schedule by default)
+        self.assertEqual(const.DISHWASHER_DELAY_IMMEDIATE, sel.current_option)
         self.assertTrue(sel.available)
         self.assertEqual(
             ["smart_schedule", "immediate", "delay_1h", "delay_2h", "delay_4h"],
@@ -362,12 +362,12 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         await start_btn.async_press()
         self.rd.appliance.selected_program.start.assert_awaited_once_with()
 
-        # Program finished resets back to smart_schedule
-        await sel.async_select_option(const.DISHWASHER_DELAY_IMMEDIATE)
+        # Program finished resets back to immediate
+        await sel.async_select_option(const.DISHWASHER_DELAY_SMART)
         fin_ent = self.rd.appliance.entities["BSH.Common.Event.ProgramFinished"]
         fin_ent.value = "Present"
         await sel.callback(fin_ent)
-        self.assertEqual(const.DISHWASHER_DELAY_SMART, sel.current_option)
+        self.assertEqual(const.DISHWASHER_DELAY_IMMEDIATE, sel.current_option)
 
     async def test_storage_function_disabled_by_default_on_program_select_and_power_on(self):
         prog = FakeProgram("Dishcare.Dishwasher.Program.Eco50")
@@ -379,9 +379,11 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
             "BSH.Common.Setting.PowerState", 0x021B, value="Off"
         )
         storage_ent = self.rd.appliance.entities["Dishcare.Dishwasher.Option.StorageFunction"]
+        smart_ent = self.rd.appliance.entities["BSH.Common.Option.SmartEnergyService.SmartStartEnabled"]
         storage_ent.value = True
+        smart_ent.value = True
 
-        # Selecting a program automatically disables StorageFunction by default
+        # Selecting a program automatically disables StorageFunction and SmartStartEnabled by default
         prog_desc = MagicMock(
             key="select_program",
             entity="BSH.Common.Root.SelectedProgram",
@@ -397,16 +399,18 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         await prog_sel.async_select_option("dishcare_dishwasher_program_eco50")
         prog.select.assert_awaited_once()
         self.assertFalse(storage_ent.value)
+        self.assertFalse(smart_ent.value)
 
-        # Manually turning StorageFunction back ON works normally
+        # Manually turning StorageFunction and SmartStartEnabled back ON works normally
         storage_desc = next(
             d for d in dishcare.DISHCARE_ENTITY_DESCRIPTIONS["switch"] if d.key == "switch_storage_function"
         )
         storage_sw = switch_mod.HCSwitch(storage_desc, self.rd)
         await storage_sw.async_turn_on()
         self.assertTrue(storage_ent.value)
+        smart_ent.value = True
 
-        # Turning PowerState ON also disables StorageFunction by default
+        # Turning PowerState ON also disables both by default
         power_desc = MagicMock(
             key="switch_power_state",
             entity="BSH.Common.Setting.PowerState",
@@ -420,6 +424,7 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         await power_sw.async_turn_on()
         self.assertEqual("On", self.rd.appliance.entities["BSH.Common.Setting.PowerState"].value)
         self.assertFalse(storage_ent.value)
+        self.assertFalse(smart_ent.value)
 
     def test_program_duration_sensor(self):
         dur_desc = common_desc.COMMON_ENTITY_DESCRIPTIONS["program_duration"][0]

@@ -147,7 +147,7 @@ class HCDishwasherDelayedStart(HCEntity, SelectEntity):
     ) -> None:
         super().__init__(entity_description, runtime_data)
         self._attr_options = list(DISHWASHER_DELAY_OPTIONS)
-        self._current = DISHWASHER_DELAY_SMART
+        self._current = DISHWASHER_DELAY_IMMEDIATE
         # Subscribe to OperationState and ProgramFinished so we reset back to default after a run
         for extra_key in (
             "BSH.Common.Status.OperationState",
@@ -247,5 +247,5 @@ class HCDishwasherDelayedStart(HCEntity, SelectEntity):
             name == "BSH.Common.Event.ProgramFinished"
             and entity.value in {"Present", "Confirmed"}
         ) or (name == "BSH.Common.Status.OperationState" and entity.value == "Finished"):
-            self._current = DISHWASHER_DELAY_SMART
+            self._current = DISHWASHER_DELAY_IMMEDIATE
         await super().callback(entity)

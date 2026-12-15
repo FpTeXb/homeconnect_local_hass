@@ -189,18 +189,22 @@ def calculate_smart_schedule_delay(
 async def async_disable_storage_by_default(
     appliance: HomeAppliance, delay: float = 0.0
 ) -> None:
-    """Turn off Dishcare.Dishwasher.Option.StorageFunction by default when idle."""
+    """Turn off StorageFunction and SmartStartEnabled by default when idle."""
     if delay > 0:
         await asyncio.sleep(delay)
     if appliance.active_program is not None:
         return
-    storage = appliance.entities.get("Dishcare.Dishwasher.Option.StorageFunction")
-    if storage is None:
-        return
-    if not getattr(storage, "available", True):
-        return
-    if getattr(storage, "access", None) not in (Access.READ_WRITE, Access.WRITE_ONLY):
-        return
-    if storage.value is True:
-        with contextlib.suppress(AccessError, CodeResponsError, NotConnectedError):
-            await storage.set_value(False)
+    for option_key in (
+        "Dishcare.Dishwasher.Option.StorageFunction",
+        "BSH.Common.Option.SmartEnergyService.SmartStartEnabled",
+    ):
+        option = appliance.entities.get(option_key)
+        if option is None:
+            continue
+        if not getattr(option, "available", True):
+            continue
+        if getattr(option, "access", None) not in (Access.READ_WRITE, Access.WRITE_ONLY):
+            continue
+        if option.value is True:
+            with contextlib.suppress(AccessError, CodeResponsError, NotConnectedError):
+                await option.set_value(False)
