@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
 from datetime import datetime, timedelta
+import logging
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.exceptions import HomeAssistantError
-from homeconnect_websocket.entities import Execution
+from homeconnect_websocket.entities import Access, Execution
+from homeconnect_websocket.errors import AccessError, CodeResponsError, NotConnectedError
 
 from .const import (
+    DISHWASHER_DELAY_1H,
+    DISHWASHER_DELAY_2H,
+    DISHWASHER_DELAY_4H,
     DISHWASHER_DELAY_IMMEDIATE,
     DISHWASHER_DELAY_OPTIONS,
     DISHWASHER_DELAY_SMART,
@@ -22,6 +28,8 @@ from .helpers import (
     create_entities,
     error_decorator,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -146,15 +154,43 @@ class HCDishwasherDelayedStart(HCEntity, SelectEntity):
         runtime_data: HCData,
     ) -> None:
         super().__init__(entity_description, runtime_data)
+        self._entity._type = int  # noqa: SLF001 Force integer type for StartInRelative
         self._attr_options = list(DISHWASHER_DELAY_OPTIONS)
         self._current = DISHWASHER_DELAY_IMMEDIATE
-        # Subscribe to OperationState and ProgramFinished so we reset back to default after a run
+        # Subscribe to SmartStartEnabled, OperationState, and ProgramFinished for 2-way sync
         for extra_key in (
+            "BSH.Common.Option.SmartEnergyService.SmartStartEnabled",
             "BSH.Common.Status.OperationState",
             "BSH.Common.Event.ProgramFinished",
         ):
             if extra_key in runtime_data.appliance.entities:
                 self._entities.append(runtime_data.appliance.entities[extra_key])
+        self._sync_from_appliance()
+
+    def _sync_from_appliance(self) -> None:
+        """Sync selected preset from the appliance's current SmartStart/StartInRelative state."""
+        smart_ent = self._runtime_data.appliance.entities.get(
+            "BSH.Common.Option.SmartEnergyService.SmartStartEnabled"
+        )
+        if smart_ent is not None and smart_ent.value is True:
+            self._current = DISHWASHER_DELAY_SMART
+            return
+
+        val = self._entity.value
+        if val is None or (isinstance(val, (int, float)) and val <= 0):
+            self._current = DISHWASHER_DELAY_IMMEDIATE
+            return
+
+        if isinstance(val, (int, float)):
+            seconds = int(val)
+            for preset, target in (
+                (DISHWASHER_DELAY_1H, 3600),
+                (DISHWASHER_DELAY_2H, 7200),
+                (DISHWASHER_DELAY_4H, 14400),
+            ):
+                if abs(seconds - target) <= 300:
+                    self._current = preset
+                    return
 
     @property
     def available(self) -> bool:
@@ -219,6 +255,7 @@ class HCDishwasherDelayedStart(HCEntity, SelectEntity):
         return {
             "option_key": self.entity_description.entity,
             "delay_seconds": delay,
+            "appliance_start_in_seconds": self._entity.value,
             "scheduled_start_time": scheduled_start,
             "smart_schedule_window": (
                 f"{self._runtime_data.smart_schedule_start}"
@@ -226,10 +263,44 @@ class HCDishwasherDelayedStart(HCEntity, SelectEntity):
             ),
         }
 
+    async def _async_push_to_appliance(self, option: str, delay: int) -> None:
+        """Immediately push selected delay / SmartStart to the dishwasher over local WebSocket."""
+        smart_ent = self._runtime_data.appliance.entities.get(
+            "BSH.Common.Option.SmartEnergyService.SmartStartEnabled"
+        )
+        writable = (Access.READ_WRITE, Access.WRITE_ONLY)
+
+        if option == DISHWASHER_DELAY_SMART:
+            if smart_ent is not None and getattr(smart_ent, "access", None) in writable:
+                with contextlib.suppress(AccessError, CodeResponsError, NotConnectedError):
+                    await smart_ent.set_value(True)
+            if delay > 0:
+                try:
+                    await self._entity.set_value(int(delay))
+                except (AccessError, CodeResponsError, NotConnectedError) as exc:
+                    _LOGGER.debug("Deferred StartInRelative=%s write until Start: %s", delay, exc)
+            return
+
+        # Fixed delay (1h/2h/4h) or immediate (0s): turn off native SmartStart first if enabled
+        if (
+            smart_ent is not None
+            and smart_ent.value is True
+            and getattr(smart_ent, "access", None) in writable
+        ):
+            with contextlib.suppress(AccessError, CodeResponsError, NotConnectedError):
+                await smart_ent.set_value(False)
+
+        try:
+            await self._entity.set_value(int(delay))
+        except (AccessError, CodeResponsError, NotConnectedError) as exc:
+            _LOGGER.debug("Deferred StartInRelative=%s write until Start: %s", delay, exc)
+
     async def async_select_option(self, option: str) -> None:
         if option not in DISHWASHER_DELAY_OPTIONS:
             raise HomeAssistantError(f"Unsupported dishwasher delay option: {option}")
         self._current = option
+        delay = self._calculate_delay_seconds()
+        await self._async_push_to_appliance(option, delay)
         self.async_write_ha_state()
 
     async def async_added_to_hass(self) -> None:
@@ -248,4 +319,9 @@ class HCDishwasherDelayedStart(HCEntity, SelectEntity):
             and entity.value in {"Present", "Confirmed"}
         ) or (name == "BSH.Common.Status.OperationState" and entity.value == "Finished"):
             self._current = DISHWASHER_DELAY_IMMEDIATE
+        elif name in (
+            "BSH.Common.Option.StartInRelative",
+            "BSH.Common.Option.SmartEnergyService.SmartStartEnabled",
+        ):
+            self._sync_from_appliance()
         await super().callback(entity)

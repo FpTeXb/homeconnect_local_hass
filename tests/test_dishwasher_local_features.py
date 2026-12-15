@@ -345,10 +345,13 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
             sel.options,
         )
 
-        # Select 2h delay and press Start -> passes StartInRelative UID=0x022E with 7200s
+        # Select 2h delay -> immediately writes 7200s to StartInRelative AND passes it on Start
+        start_in_ent = self.rd.appliance.entities["BSH.Common.Option.StartInRelative"]
+        smart_ent = self.rd.appliance.entities["BSH.Common.Option.SmartEnergyService.SmartStartEnabled"]
         await sel.async_select_option(const.DISHWASHER_DELAY_2H)
-        start_desc = common_desc.generate_start_button(self.rd.appliance)
-        # Provide minimal StartButton desc directly
+        self.assertEqual(7200, start_in_ent.value)
+        start_in_ent.set_value.assert_awaited_with(7200)
+
         start_btn = button_mod.HCStartButton(
             MagicMock(key="button_start_program", entity="BSH.Common.Root.ActiveProgram", entities=None, extra_attributes=None, translation_key=None, available_access=()),
             self.rd,
@@ -356,14 +359,33 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         await start_btn.async_press()
         self.rd.appliance.selected_program.start.assert_awaited_once_with({0x022E: 7200})
 
-        # Immediate clears any existing delay or starts with no options
+        # Select 4h -> immediately writes 14400s
+        await sel.async_select_option(const.DISHWASHER_DELAY_4H)
+        self.assertEqual(14400, start_in_ent.value)
+
+        # Select smart_schedule -> enables native SmartStartEnabled
+        await sel.async_select_option(const.DISHWASHER_DELAY_SMART)
+        self.assertTrue(smart_ent.value)
+
+        # Immediate -> disables native SmartStartEnabled and writes 0s to StartInRelative
         self.rd.appliance.selected_program.start.reset_mock()
         await sel.async_select_option(const.DISHWASHER_DELAY_IMMEDIATE)
+        self.assertFalse(smart_ent.value)
+        self.assertEqual(0, start_in_ent.value)
         await start_btn.async_press()
         self.rd.appliance.selected_program.start.assert_awaited_once_with()
 
+        # Reverse sync: App sets 1h (3600s) -> HA updates to delay_1h
+        start_in_ent.value = 3540
+        await sel.callback(start_in_ent)
+        self.assertEqual(const.DISHWASHER_DELAY_1H, sel.current_option)
+
+        # Reverse sync: App enables SmartStartEnabled -> HA updates to smart_schedule
+        smart_ent.value = True
+        await sel.callback(smart_ent)
+        self.assertEqual(const.DISHWASHER_DELAY_SMART, sel.current_option)
+
         # Program finished resets back to immediate
-        await sel.async_select_option(const.DISHWASHER_DELAY_SMART)
         fin_ent = self.rd.appliance.entities["BSH.Common.Event.ProgramFinished"]
         fin_ent.value = "Present"
         await sel.callback(fin_ent)
