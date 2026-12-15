@@ -56,12 +56,4 @@ class HCStartButton(HCEntity, ButtonEntity):
 
     @error_decorator
     async def async_press(self) -> None:
-        options = (
-            self._runtime_data.delay_options_fn()
-            if self._runtime_data.delay_options_fn
-            else {}
-        )
-        if options:
-            await self._runtime_data.appliance.selected_program.start(options)
-        else:
-            await self._runtime_data.appliance.selected_program.start()
+        await self._runtime_data.appliance.selected_program.start()

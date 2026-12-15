@@ -14,24 +14,23 @@
 针对博西 / 西门子国行洗碗机（实测机型：`Siemens SJ45ZB11MC`）做了如下增强：
 
 ### 1. 完整的 6 大附加程序开关与中文命名
+所有开关、程序和预约状态**严格以洗碗机实时上报的数据为准**，不做隐藏覆盖或假状态缓存：
 - **晶蕾存储**（`Dishcare.Dishwasher.Option.StorageFunction`）：支持直接开关控制，并新增**晶蕾存储剩余时间**与**晶蕾存储运行中**状态传感器。
-  - **默认关闭策略**：在 HA 中打开洗碗机电源或切换程序后，自动将「晶蕾存储」设为关闭；若某次需要使用，选完程序后再手动打开开关即可保留。
 - **蒸汽去污**（`Dishcare.Dishwasher.Option.Pretreatment`）
 - **晶蕾除菌**（`Dishcare.Dishwasher.Option.HygienePlus`）
 - **晶蕾烘干**（`Dishcare.Dishwasher.Option.BrillianceDry`）
 - **轻载模式**（`Dishcare.Dishwasher.Option.HalfLoad`）
 - **加速省时**（`Dishcare.Dishwasher.Option.VarioSpeedPlus`）
 
-### 2. 5 档「预约启动」下拉选择（默认立即启动）
-- 提供 5 个常用预设选项，**常驻可选**（关机/待机状态下也可提前选择）：
-  - **立即启动**（默认）：不延迟立即开始运行。
-  - **智能预约托管**：根据配置的谷电/目标时段自动换算 `StartInRelative` 延迟秒数；若当前已处于目标时段内则立即启动。
-  - **1小时后** / **2小时后** / **4小时后**：固定延迟 `3600` / `7200` / `14400` 秒。
-- 点击「启动」按钮（或调用 `homeconnect_ws.start_program` 服务）时自动按当前时刻重算最新延迟秒数并下发，避免提前选好预约导致时间漂移；程序结束后自动复位回「立即启动」。
-- 同时独立暴露洗碗机固件原生的 **智能预约托管(原生)**（`SmartStartEnabled`）和 **自动智能预约托管**（`AutoSmartStartEnabled`）开关（开机/切换程序后默认自动关闭原生智能预约托管，需要时再手动开启）。
+### 2. 5 档「预约启动」下拉选择（与洗碗机双向实时同步）
+- 状态完全直接读取洗碗机当前的 `SmartStartEnabled` 与 `StartInRelative` 实时值，修改时立即通过本地 WebSocket 下发至洗碗机并与手机 App 双向同步：
+  - **立即启动**：写入 `StartInRelative = 0`（并关闭原生 `SmartStartEnabled`）。
+  - **智能预约托管**：开启原生 `SmartStartEnabled`（并按谷电/目标时段写入 `StartInRelative`）。
+  - **1小时后** / **2小时后** / **4小时后**：实时写入 `3600` / `7200` / `14400` 秒。
+- 同时独立暴露洗碗机固件原生的 **智能预约托管(原生)**（`SmartStartEnabled`）和 **自动智能预约托管**（`AutoSmartStartEnabled`）开关。
 
 ### 3. 程序持续时间与能耗展示
-- 新增 **`程序持续时间`** 传感器：直接显示 `H:MM` 格式（如 `1:50`），附带 `seconds`、`minutes`、`formatted`（如 `1小时50分钟`）、`program_key`、`is_cached` 属性；切换程序或开关任意附加功能后实时更新。
+- 新增 **`程序持续时间`** 传感器：直接由洗碗机实时 `RemainingProgramTime` 格式化为 `H:MM`（如 `1:50`），附带 `seconds`、`minutes`、`formatted`（如 `1小时50分钟`）、`program_key` 属性；切换程序或开关任意附加功能后实时更新。
 - 将 **`用电量`**（`EnergyForecast`）和 **`用水量`**（`WaterForecast`）从「诊断」调整至主「传感器」区域，与「程序持续时间」并排显示。
 
 ---

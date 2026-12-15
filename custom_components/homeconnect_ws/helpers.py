@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
 from datetime import datetime, time, timedelta
 import logging
 import re
@@ -12,7 +10,6 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.service import async_extract_config_entry_ids
-from homeconnect_websocket.entities import Access
 from homeconnect_websocket.errors import AccessError, CodeResponsError, NotConnectedError
 
 from .const import (
@@ -184,27 +181,3 @@ def calculate_smart_schedule_delay(
     if target <= now:
         target += timedelta(days=1)
     return max(0, int(round((target - now).total_seconds())))
-
-
-async def async_disable_storage_by_default(
-    appliance: HomeAppliance, delay: float = 0.0
-) -> None:
-    """Turn off StorageFunction and SmartStartEnabled by default when idle."""
-    if delay > 0:
-        await asyncio.sleep(delay)
-    if appliance.active_program is not None:
-        return
-    for option_key in (
-        "Dishcare.Dishwasher.Option.StorageFunction",
-        "BSH.Common.Option.SmartEnergyService.SmartStartEnabled",
-    ):
-        option = appliance.entities.get(option_key)
-        if option is None:
-            continue
-        if not getattr(option, "available", True):
-            continue
-        if getattr(option, "access", None) not in (Access.READ_WRITE, Access.WRITE_ONLY):
-            continue
-        if option.value is True:
-            with contextlib.suppress(AccessError, CodeResponsError, NotConnectedError):
-                await option.set_value(False)

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.switch import SwitchEntity
 
 from .entity import HCEntity
-from .helpers import async_disable_storage_by_default, create_entities, error_decorator
+from .helpers import create_entities, error_decorator
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -58,8 +58,6 @@ class HCSwitch(HCEntity, SwitchEntity):
             await self._entity.set_value(self._value_mapping[0])
         else:
             await self._entity.set_value(True)
-        if self.entity_description.entity == "BSH.Common.Setting.PowerState":
-            await async_disable_storage_by_default(self._runtime_data.appliance, delay=0.8)
 
     @error_decorator
     async def async_turn_off(self, **kwargs: Any) -> None:

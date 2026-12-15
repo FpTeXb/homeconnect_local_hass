@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -75,7 +74,6 @@ class HCData:
     coordinator: HomeConnectCoordinator
     smart_schedule_start: str = CONF_SMART_SCHEDULE_START_DEFAULT
     smart_schedule_end: str = CONF_SMART_SCHEDULE_END_DEFAULT
-    delay_options_fn: Callable[[], dict[int, int]] | None = None
 
 
 @dataclass
@@ -145,9 +143,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
             options[entity.uid] = _duration_to_seconds(call.data["finish_in"])
 
-        if not options and config_entry.runtime_data.delay_options_fn:
-            options.update(config_entry.runtime_data.delay_options_fn())
-
         if appliance.selected_program:
             try:
                 await appliance.selected_program.start(options)
@@ -163,7 +158,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def handle_set_start_in(call: ServiceCall) -> ServiceResponse:
         config_entry = await get_config_entry_from_call(hass, call)
         appliance = config_entry.runtime_data.appliance
-        _set_value_or_raise(
+        await _set_value_or_raise(
             _get_entity_or_raise(
                 appliance, "BSH.Common.Option.StartInRelative", "start_in_not_available"
             ),
@@ -174,7 +169,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def handle_set_finish_in(call: ServiceCall) -> ServiceResponse:
         config_entry = await get_config_entry_from_call(hass, call)
         appliance = config_entry.runtime_data.appliance
-        _set_value_or_raise(
+        await _set_value_or_raise(
             _get_entity_or_raise(
                 appliance, "BSH.Common.Option.FinishInRelative", "finish_in_not_available"
             ),

@@ -260,7 +260,7 @@ class FakeRuntimeData:
         self.appliance.active_program = None
         self.appliance.entities = {
             "BSH.Common.Option.StartInRelative": FakeWsEntity(
-                "BSH.Common.Option.StartInRelative", 0x022E, value=0, access="read", min_val=0, max_val=86400
+                "BSH.Common.Option.StartInRelative", 0x022E, value=0, access="readWrite", min_val=0, max_val=86400
             ),
             "BSH.Common.Option.RemainingProgramTime": FakeWsEntity(
                 "BSH.Common.Option.RemainingProgramTime", 0x0220, value=6600, access="read"
@@ -337,7 +337,9 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         sel = select_mod.HCDishwasherDelayedStart(desc, self.rd)
         await sel.async_added_to_hass()
 
-        # Default is immediate (do not select smart_schedule by default)
+        # Current state is strictly derived from dishwasher live data (StartInRelative=0 -> immediate)
+        start_in_ent = self.rd.appliance.entities["BSH.Common.Option.StartInRelative"]
+        smart_ent = self.rd.appliance.entities["BSH.Common.Option.SmartEnergyService.SmartStartEnabled"]
         self.assertEqual(const.DISHWASHER_DELAY_IMMEDIATE, sel.current_option)
         self.assertTrue(sel.available)
         self.assertEqual(
@@ -345,53 +347,50 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
             sel.options,
         )
 
-        # Select 2h delay -> immediately writes 7200s to StartInRelative AND passes it on Start
-        start_in_ent = self.rd.appliance.entities["BSH.Common.Option.StartInRelative"]
-        smart_ent = self.rd.appliance.entities["BSH.Common.Option.SmartEnergyService.SmartStartEnabled"]
+        # Select 2h delay -> writes 7200s directly to dishwasher; current_option reads live 7200s
         await sel.async_select_option(const.DISHWASHER_DELAY_2H)
         self.assertEqual(7200, start_in_ent.value)
-        start_in_ent.set_value.assert_awaited_with(7200)
+        self.assertEqual(const.DISHWASHER_DELAY_2H, sel.current_option)
 
+        # Start button starts directly without injecting hidden local overrides
         start_btn = button_mod.HCStartButton(
             MagicMock(key="button_start_program", entity="BSH.Common.Root.ActiveProgram", entities=None, extra_attributes=None, translation_key=None, available_access=()),
             self.rd,
         )
         await start_btn.async_press()
-        self.rd.appliance.selected_program.start.assert_awaited_once_with({0x022E: 7200})
+        self.rd.appliance.selected_program.start.assert_awaited_once_with()
 
-        # Select 4h -> immediately writes 14400s
+        # Select 4h -> writes 14400s
         await sel.async_select_option(const.DISHWASHER_DELAY_4H)
         self.assertEqual(14400, start_in_ent.value)
+        self.assertEqual(const.DISHWASHER_DELAY_4H, sel.current_option)
 
-        # Select smart_schedule -> enables native SmartStartEnabled
+        # Select smart_schedule -> enables native SmartStartEnabled on dishwasher
         await sel.async_select_option(const.DISHWASHER_DELAY_SMART)
         self.assertTrue(smart_ent.value)
+        self.assertEqual(const.DISHWASHER_DELAY_SMART, sel.current_option)
 
         # Immediate -> disables native SmartStartEnabled and writes 0s to StartInRelative
-        self.rd.appliance.selected_program.start.reset_mock()
         await sel.async_select_option(const.DISHWASHER_DELAY_IMMEDIATE)
         self.assertFalse(smart_ent.value)
         self.assertEqual(0, start_in_ent.value)
-        await start_btn.async_press()
-        self.rd.appliance.selected_program.start.assert_awaited_once_with()
-
-        # Reverse sync: App sets 1h (3600s) -> HA updates to delay_1h
-        start_in_ent.value = 3540
-        await sel.callback(start_in_ent)
-        self.assertEqual(const.DISHWASHER_DELAY_1H, sel.current_option)
-
-        # Reverse sync: App enables SmartStartEnabled -> HA updates to smart_schedule
-        smart_ent.value = True
-        await sel.callback(smart_ent)
-        self.assertEqual(const.DISHWASHER_DELAY_SMART, sel.current_option)
-
-        # Program finished resets back to immediate
-        fin_ent = self.rd.appliance.entities["BSH.Common.Event.ProgramFinished"]
-        fin_ent.value = "Present"
-        await sel.callback(fin_ent)
         self.assertEqual(const.DISHWASHER_DELAY_IMMEDIATE, sel.current_option)
 
-    async def test_storage_function_disabled_by_default_on_program_select_and_power_on(self):
+        # Dishwasher data is always source of truth (App sets 1h -> HA reads delay_1h immediately)
+        start_in_ent.value = 3540
+        self.assertEqual(const.DISHWASHER_DELAY_1H, sel.current_option)
+
+        # App enables SmartStartEnabled -> HA reads smart_schedule immediately
+        smart_ent.value = True
+        self.assertEqual(const.DISHWASHER_DELAY_SMART, sel.current_option)
+
+        # App sets custom delay (e.g. 3h) -> HA doesn't lie; returns None while attribute shows 10800
+        smart_ent.value = False
+        start_in_ent.value = 10800
+        self.assertIsNone(sel.current_option)
+        self.assertEqual(10800, sel.extra_state_attributes["appliance_start_in_seconds"])
+
+    async def test_program_select_and_power_on_do_not_mutate_dishwasher_options(self):
         prog = FakeProgram("Dishcare.Dishwasher.Program.Eco50")
         self.rd.appliance.programs = {"Dishcare.Dishwasher.Program.Eco50": prog}
         self.rd.appliance.entities["BSH.Common.Root.SelectedProgram"] = FakeWsEntity(
@@ -405,7 +404,7 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         storage_ent.value = True
         smart_ent.value = True
 
-        # Selecting a program automatically disables StorageFunction and SmartStartEnabled by default
+        # Selecting a program or powering on faithfully preserves whatever the dishwasher reports
         prog_desc = MagicMock(
             key="select_program",
             entity="BSH.Common.Root.SelectedProgram",
@@ -420,19 +419,9 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         prog_sel = select_mod.HCProgram(prog_desc, self.rd)
         await prog_sel.async_select_option("dishcare_dishwasher_program_eco50")
         prog.select.assert_awaited_once()
-        self.assertFalse(storage_ent.value)
-        self.assertFalse(smart_ent.value)
-
-        # Manually turning StorageFunction and SmartStartEnabled back ON works normally
-        storage_desc = next(
-            d for d in dishcare.DISHCARE_ENTITY_DESCRIPTIONS["switch"] if d.key == "switch_storage_function"
-        )
-        storage_sw = switch_mod.HCSwitch(storage_desc, self.rd)
-        await storage_sw.async_turn_on()
         self.assertTrue(storage_ent.value)
-        smart_ent.value = True
+        self.assertTrue(smart_ent.value)
 
-        # Turning PowerState ON also disables both by default
         power_desc = MagicMock(
             key="switch_power_state",
             entity="BSH.Common.Setting.PowerState",
@@ -445,8 +434,8 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         power_sw = switch_mod.HCSwitch(power_desc, self.rd)
         await power_sw.async_turn_on()
         self.assertEqual("On", self.rd.appliance.entities["BSH.Common.Setting.PowerState"].value)
-        self.assertFalse(storage_ent.value)
-        self.assertFalse(smart_ent.value)
+        self.assertTrue(storage_ent.value)
+        self.assertTrue(smart_ent.value)
 
     def test_program_duration_sensor(self):
         dur_desc = common_desc.COMMON_ENTITY_DESCRIPTIONS["program_duration"][0]
@@ -457,12 +446,10 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(6600, attrs["seconds"])
         self.assertEqual(110, attrs["minutes"])
         self.assertEqual("1小时50分钟", attrs["formatted"])
-        self.assertFalse(attrs["is_cached"])
 
-        # Power off (RemainingProgramTime becomes None) keeps cached duration for same program
+        # Strictly reflects appliance data: when dishwasher reports None, sensor returns None
         self.rd.appliance.entities["BSH.Common.Option.RemainingProgramTime"].value = None
-        self.assertEqual("1:50", dur.native_value)
-        self.assertTrue(dur.extra_state_attributes["is_cached"])
+        self.assertIsNone(dur.native_value)
 
     def test_get_available_entities_registers_all_new_dishwasher_entities(self):
         ent_desc_mod = importlib.import_module("custom_components.homeconnect_ws.entity_descriptions")
