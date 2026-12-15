@@ -21,7 +21,7 @@ from homeassistant.const import (
     EntityCategory,
     UnitOfTime,
 )
-from homeconnect_websocket.entities import Execution
+from homeconnect_websocket.entities import Access, Execution
 
 from .descriptions_definitions import (
     EntityDescriptions,
@@ -421,6 +421,7 @@ COMMON_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
             key="switch_smart_start_enabled",
             entity="BSH.Common.Option.SmartEnergyService.SmartStartEnabled",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=(Access.READ, Access.READ_WRITE, Access.WRITE_ONLY),
         ),
         HCSwitchEntityDescription(
             key="switch_auto_smart_start_enabled",

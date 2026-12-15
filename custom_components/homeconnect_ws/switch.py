@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.switch import SwitchEntity
+from homeconnect_websocket.entities import Access
 
 from .entity import HCEntity
 from .helpers import create_entities, error_decorator
@@ -41,6 +42,13 @@ class HCSwitch(HCEntity, SwitchEntity):
     ) -> None:
         super().__init__(entity_description, runtime_data)
         self._value_mapping: tuple[str, str] = entity_description.value_mapping
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = dict(super().extra_state_attributes)
+        if hasattr(self._entity, "access"):
+            attrs["editable"] = self._entity.access in (Access.READ_WRITE, Access.WRITE_ONLY)
+        return attrs
 
     @property
     def is_on(self) -> bool:

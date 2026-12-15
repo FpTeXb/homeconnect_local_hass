@@ -119,7 +119,9 @@ if "homeassistant" not in sys.modules:
     sys.modules["homeassistant.const"].SIGNAL_STRENGTH_DECIBELS_MILLIWATT = "dBm"
 
     class _HomeAssistantError(Exception):
-        pass
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args)
+            self.kwargs = kwargs
 
     class _ServiceValidationError(_HomeAssistantError):
         pass
@@ -233,6 +235,9 @@ class FakeWsEntity:
         self.set_value = AsyncMock(side_effect=self._do_set)
 
     async def _do_set(self, val):
+        access_enum = sys.modules["homeconnect_websocket.entities"].Access
+        if self.access not in (access_enum.READ_WRITE, access_enum.WRITE_ONLY):
+            raise sys.modules["homeconnect_websocket.errors"].AccessError("Not Writable")
         self.value = val
 
     def register_callback(self, cb):
@@ -450,6 +455,22 @@ class LocalDishwasherFeatureTests(unittest.IsolatedAsyncioTestCase):
         # Strictly reflects appliance data: when dishwasher reports None, sensor returns None
         self.rd.appliance.entities["BSH.Common.Option.RemainingProgramTime"].value = None
         self.assertIsNone(dur.native_value)
+
+    async def test_readonly_half_load_shows_true_state_instead_of_unavailable(self):
+        # Simulate DelayedStart state: HalfLoad is ON (True) on dishwasher, access=read (not editable)
+        self.rd.appliance.entities["Dishcare.Dishwasher.Option.HalfLoad"] = FakeWsEntity(
+            "Dishcare.Dishwasher.Option.HalfLoad", 0x1404, value=True, access="read"
+        )
+        half_desc = next(
+            d for d in dishcare.DISHCARE_ENTITY_DESCRIPTIONS["switch"] if d.key == "switch_half_load"
+        )
+        half_sw = switch_mod.HCSwitch(half_desc, self.rd)
+        self.assertTrue(half_sw.available)
+        self.assertTrue(half_sw.is_on)
+        self.assertFalse(half_sw.extra_state_attributes["editable"])
+        with self.assertRaises(sys.modules["homeassistant.exceptions"].HomeAssistantError):
+            await half_sw.async_turn_off()
+        self.assertTrue(half_sw.is_on)
 
     def test_get_available_entities_registers_all_new_dishwasher_entities(self):
         ent_desc_mod = importlib.import_module("custom_components.homeconnect_ws.entity_descriptions")

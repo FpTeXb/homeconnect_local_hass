@@ -10,8 +10,11 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.components.switch import SwitchDeviceClass
 from homeassistant.const import EntityCategory, UnitOfTime
+from homeconnect_websocket.entities import Access
 
 from custom_components.homeconnect_ws.const import DISHWASHER_DELAY_OPTIONS
+
+OPTION_READ_AND_WRITE_ACCESS = (Access.READ, Access.READ_WRITE, Access.WRITE_ONLY)
 
 from .descriptions_definitions import (
     HCBinarySensorEntityDescription,
@@ -38,6 +41,7 @@ def generate_dishwasher_delayed_start(
             entity="BSH.Common.Option.StartInRelative",
             options=list(DISHWASHER_DELAY_OPTIONS),
             has_state_translation=True,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         )
     return None
 
@@ -343,31 +347,37 @@ DISHCARE_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
             key="switch_extra_dry_option",
             entity="Dishcare.Dishwasher.Option.ExtraDry",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         HCSwitchEntityDescription(
             key="switch_hygiene_plus",
             entity="Dishcare.Dishwasher.Option.HygienePlus",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         HCSwitchEntityDescription(
             key="switch_intensiv_zone",
             entity="Dishcare.Dishwasher.Option.IntensivZone",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         HCSwitchEntityDescription(
             key="switch_vario_speed_plus",
             entity="Dishcare.Dishwasher.Option.VarioSpeedPlus",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         HCSwitchEntityDescription(
             key="switch_silence_on_demand",
             entity="Dishcare.Dishwasher.Option.SilenceOnDemand",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         HCSwitchEntityDescription(
             key="switch_brilliance_dry",
             entity="Dishcare.Dishwasher.Option.BrillianceDry",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         # Also referred to as "CrystalDry"
         HCSwitchEntityDescription(
@@ -376,6 +386,7 @@ DISHCARE_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
             device_class=SwitchDeviceClass.SWITCH,
             entity_category=EntityCategory.CONFIG,
             entity_registry_enabled_default=False,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         HCSwitchEntityDescription(
             key="switch_extra_dry",
@@ -402,21 +413,25 @@ DISHCARE_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
             key="switch_half_load",
             entity="Dishcare.Dishwasher.Option.HalfLoad",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         HCSwitchEntityDescription(
             key="switch_extra_rinse",
             entity="Dishcare.Dishwasher.Option.ExtraRinse",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         HCSwitchEntityDescription(
             key="switch_pretreatment",
             entity="Dishcare.Dishwasher.Option.Pretreatment",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
         HCSwitchEntityDescription(
             key="switch_storage_function",
             entity="Dishcare.Dishwasher.Option.StorageFunction",
             device_class=SwitchDeviceClass.SWITCH,
+            available_access=OPTION_READ_AND_WRITE_ACCESS,
         ),
     ],
 }

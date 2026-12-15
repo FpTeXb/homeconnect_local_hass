@@ -2015,7 +2015,7 @@
       "message": "Not a Homeconnect Appliance"
     },
     "access_error": {
-      "message": "Entity is not Accessible"
+      "message": "当前洗碗机状态不允许修改此选项（只读）"
     },
     "code_respons": {
       "message": "Error response from Appliance: {message}"
