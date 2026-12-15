@@ -121,6 +121,8 @@ class EntityDescriptions(TypedDict):
     event_sensor: list[HCSensorEntityDescription]
     number: list[HCNumberEntityDescription]
     program: list[HCSelectEntityDescription]
+    dishwasher_delayed_start: list[HCSelectEntityDescription]
+    program_duration: list[HCSensorEntityDescription]
     select: list[HCSelectEntityDescription]
     sensor: list[HCSensorEntityDescription]
     start_button: list[HCButtonEntityDescription]
@@ -138,6 +140,8 @@ _EntityDescriptionsDefinitionsType = dict[
         "event_sensor",
         "number",
         "program",
+        "dishwasher_delayed_start",
+        "program_duration",
         "select",
         "sensor",
         "start_button",
@@ -161,6 +165,8 @@ _EntityDescriptionsType = dict[
         "event_sensor",
         "number",
         "program",
+        "dishwasher_delayed_start",
+        "program_duration",
         "select",
         "sensor",
         "start_button",

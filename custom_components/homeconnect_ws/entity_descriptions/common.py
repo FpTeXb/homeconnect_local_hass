@@ -311,13 +311,11 @@ COMMON_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
             key="sensor_water_forecast",
             entity="BSH.Common.Option.WaterForecast",
             native_unit_of_measurement=PERCENTAGE,
-            entity_category=EntityCategory.DIAGNOSTIC,
         ),
         HCSensorEntityDescription(
             key="sensor_energy_forecast",
             entity="BSH.Common.Option.EnergyForecast",
             native_unit_of_measurement=PERCENTAGE,
-            entity_category=EntityCategory.DIAGNOSTIC,
         ),
         HCSensorEntityDescription(
             key="sensor_operation_state",
@@ -406,12 +404,29 @@ COMMON_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
         ),
         generate_door_state,
     ],
+    "program_duration": [
+        HCSensorEntityDescription(
+            key="sensor_program_duration",
+            entity="BSH.Common.Option.RemainingProgramTime",
+        ),
+    ],
     "start_button": [generate_start_button],
     "switch": [
         HCSwitchEntityDescription(
             key="switch_child_lock",
             entity="BSH.Common.Setting.ChildLock",
             device_class=SwitchDeviceClass.SWITCH,
+        ),
+        HCSwitchEntityDescription(
+            key="switch_smart_start_enabled",
+            entity="BSH.Common.Option.SmartEnergyService.SmartStartEnabled",
+            device_class=SwitchDeviceClass.SWITCH,
+        ),
+        HCSwitchEntityDescription(
+            key="switch_auto_smart_start_enabled",
+            entity="BSH.Common.Setting.SmartEnergyService.AutoSmartStartEnabled",
+            device_class=SwitchDeviceClass.SWITCH,
+            entity_category=EntityCategory.CONFIG,
         ),
     ],
     "number": [

@@ -57,6 +57,8 @@ def get_available_entities(appliance: HomeAppliance) -> EntityDescriptions:
         "event_sensor": [],
         "number": [],
         "program": [],
+        "dishwasher_delayed_start": [],
+        "program_duration": [],
         "select": [],
         "sensor": [],
         "start_button": [],

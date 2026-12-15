@@ -39,7 +39,7 @@
         "name": "电源"
       },
       "switch_hygiene_plus": {
-        "name": "卫生增强"
+        "name": "晶蕾除菌"
       },
       "switch_extra_dry_option": {
         "name": "额外烘干"
@@ -48,16 +48,16 @@
         "name": "强力区域"
       },
       "switch_vario_speed_plus": {
-        "name": "变速加速"
+        "name": "加速省时"
       },
       "switch_silence_on_demand": {
         "name": "静音模式"
       },
       "switch_brilliance_dry": {
-        "name": "晶亮烘干"
+        "name": "晶蕾烘干"
       },
       "switch_zeolite_dry": {
-        "name": "晶亮烘干"
+        "name": "晶蕾烘干"
       },
       "switch_extra_dry": {
         "name": "额外烘干"
@@ -72,7 +72,7 @@
         "name": "多杯饮品"
       },
       "switch_half_load": {
-        "name": "半载洗涤"
+        "name": "轻载模式"
       },
       "switch_child_lock": {
         "name": "童锁"
@@ -205,6 +205,18 @@
       },
       "switch_extra_rinse": {
         "name": "额外漂洗"
+      },
+      "switch_pretreatment": {
+        "name": "蒸汽去污"
+      },
+      "switch_storage_function": {
+        "name": "晶蕾存储"
+      },
+      "switch_smart_start_enabled": {
+        "name": "智能预约托管(原生)"
+      },
+      "switch_auto_smart_start_enabled": {
+        "name": "自动智能预约托管"
       }
     },
     "binary_sensor": {
@@ -412,6 +424,15 @@
       },
       "binary_sensor_alarm_clock_elapsed": {
         "name": "闹钟已响"
+      },
+      "binary_sensor_pretreatment_active": {
+        "name": "蒸汽去污"
+      },
+      "binary_sensor_storage_function_option": {
+        "name": "晶蕾存储"
+      },
+      "binary_sensor_storage_function_active": {
+        "name": "晶蕾存储运行中"
       }
     },
     "sensor": {
@@ -422,10 +443,10 @@
         "name": "程序进度"
       },
       "sensor_water_forecast": {
-        "name": "预计用水量"
+        "name": "用水量"
       },
       "sensor_energy_forecast": {
-        "name": "预计用电量"
+        "name": "用电量"
       },
       "sensor_operation_state": {
         "name": "运行状态",
@@ -963,6 +984,12 @@
           "poor": "不足",
           "filled": "充足"
         }
+      },
+      "sensor_program_duration": {
+        "name": "程序持续时间"
+      },
+      "sensor_storage_function_remaining_time": {
+        "name": "晶蕾存储剩余时间"
       }
     },
     "select": {
@@ -1795,6 +1822,16 @@
           "fahrenheit": "基础活性炭滤网",
           "regenerativecarbonfilter": "再生活性炭滤网"
         }
+      },
+      "select_dishwasher_delayed_start": {
+        "name": "预约启动",
+        "state": {
+          "smart_schedule": "智能预约托管",
+          "immediate": "立即启动",
+          "delay_1h": "1小时后",
+          "delay_2h": "2小时后",
+          "delay_4h": "4小时后"
+        }
       }
     },
     "button": {
@@ -1985,6 +2022,18 @@
     },
     "not_connected": {
       "message": "Client is not Connected"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "智能预约托管设置",
+        "description": "配置洗碗机「智能预约托管」的目标时段（默认 22:00-06:00 谷电窗口）",
+        "data": {
+          "smart_schedule_start": "智能预约托管开始时间 (HH:MM)",
+          "smart_schedule_end": "智能预约托管结束时间 (HH:MM)"
+        }
+      }
     }
   }
 }

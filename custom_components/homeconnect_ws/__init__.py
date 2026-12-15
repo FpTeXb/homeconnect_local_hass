@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,6 +34,10 @@ from .const import (
     CONF_DEV_OVERRIDE_HOST,
     CONF_DEV_OVERRIDE_PSK,
     CONF_FEATURE_FILENAME,
+    CONF_SMART_SCHEDULE_END,
+    CONF_SMART_SCHEDULE_END_DEFAULT,
+    CONF_SMART_SCHEDULE_START,
+    CONF_SMART_SCHEDULE_START_DEFAULT,
     DOMAIN,
     PLATFORMS,
 )
@@ -68,6 +73,9 @@ class HCData:
     device_info: DeviceInfo
     available_entity_descriptions: _EntityDescriptionsType
     coordinator: HomeConnectCoordinator
+    smart_schedule_start: str = CONF_SMART_SCHEDULE_START_DEFAULT
+    smart_schedule_end: str = CONF_SMART_SCHEDULE_END_DEFAULT
+    delay_options_fn: Callable[[], dict[int, int]] | None = None
 
 
 @dataclass
@@ -136,6 +144,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 appliance, "BSH.Common.Option.FinishInRelative", "finish_in_not_available"
             )
             options[entity.uid] = _duration_to_seconds(call.data["finish_in"])
+
+        if not options and config_entry.runtime_data.delay_options_fn:
+            options.update(config_entry.runtime_data.delay_options_fn())
 
         if appliance.selected_program:
             try:
@@ -227,11 +238,32 @@ async def async_setup_entry(
         device_info=device_info,
         available_entity_descriptions=available_entities,
         coordinator=coordinator,
+        smart_schedule_start=config_entry.options.get(
+            CONF_SMART_SCHEDULE_START, CONF_SMART_SCHEDULE_START_DEFAULT
+        ),
+        smart_schedule_end=config_entry.options.get(
+            CONF_SMART_SCHEDULE_END, CONF_SMART_SCHEDULE_END_DEFAULT
+        ),
+    )
+
+    config_entry.async_on_unload(
+        config_entry.add_update_listener(_async_options_updated)
     )
 
     await coordinator.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, config_entry: HCConfigEntry) -> None:
+    """Update runtime smart schedule window when options change."""
+    if config_entry.runtime_data:
+        config_entry.runtime_data.smart_schedule_start = config_entry.options.get(
+            CONF_SMART_SCHEDULE_START, CONF_SMART_SCHEDULE_START_DEFAULT
+        )
+        config_entry.runtime_data.smart_schedule_end = config_entry.options.get(
+            CONF_SMART_SCHEDULE_END, CONF_SMART_SCHEDULE_END_DEFAULT
+        )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: HCConfigEntry) -> bool:

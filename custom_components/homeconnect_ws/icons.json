@@ -56,6 +56,15 @@
             },
             "switch_refrigerator_dispenser_party_mode": {
                 "default": "mdi:party-popper"
+            },
+            "switch_storage_function": {
+                "default": "mdi:archive-clock-outline"
+            },
+            "switch_smart_start_enabled": {
+                "default": "mdi:flash-auto"
+            },
+            "switch_auto_smart_start_enabled": {
+                "default": "mdi:calendar-clock"
             }
         },
         "binary_sensor": {
@@ -164,6 +173,12 @@
                 "state": {
                     "on": "mdi:water-alert"
                 }
+            },
+            "binary_sensor_storage_function_option": {
+                "default": "mdi:archive-clock-outline"
+            },
+            "binary_sensor_storage_function_active": {
+                "default": "mdi:archive-check-outline"
             }
         },
         "sensor": {
@@ -175,7 +190,7 @@
             },
             "sensor_elapsed_program_time": {
                 "default": "mdi:progress-clock"
-            },            
+            },
             "sensor_program_progress": {
                 "default": "mdi:progress-check"
             },
@@ -270,9 +285,6 @@
             "sensor_count_frothy_milk": {
                 "default": "mdi:cup"
             },
-            "sensor_count_frothy_milk": {
-                "default": "mdi:cup"
-            },
             "sensor_count_hot_milk": {
                 "default": "mdi:cup"
             },
@@ -299,6 +311,12 @@
             },
             "sensor_coffeemaker_process_phase": {
                 "default": "mdi:state-machine"
+            },
+            "sensor_program_duration": {
+                "default": "mdi:timer-outline"
+            },
+            "sensor_storage_function_remaining_time": {
+                "default": "mdi:archive-clock-outline"
             }
         },
         "select": {
@@ -357,6 +375,12 @@
                 "state": {
                     "celsius": "mdi:temperature-celsius",
                     "fahrenheit": "mdi:temperature-fahrenheit"
+                }
+            },
+            "select_dishwasher_delayed_start": {
+                "default": "mdi:clock-outline",
+                "state": {
+                    "smart_schedule": "mdi:clock-check-outline"
                 }
             }
         },

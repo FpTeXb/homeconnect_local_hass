@@ -2,13 +2,26 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.exceptions import HomeAssistantError
 from homeconnect_websocket.entities import Execution
 
+from .const import (
+    DISHWASHER_DELAY_IMMEDIATE,
+    DISHWASHER_DELAY_OPTIONS,
+    DISHWASHER_DELAY_SMART,
+    DISHWASHER_FIXED_DELAY_SECONDS,
+)
 from .entity import HCEntity
-from .helpers import create_entities, error_decorator
+from .helpers import (
+    async_disable_storage_by_default,
+    calculate_smart_schedule_delay,
+    create_entities,
+    error_decorator,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -27,7 +40,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up select platform."""
     entities = create_entities(
-        {"select": HCSelect, "program": HCProgram},
+        {
+            "select": HCSelect,
+            "program": HCProgram,
+            "dishwasher_delayed_start": HCDishwasherDelayedStart,
+        },
         config_entry.runtime_data,
     )
     async_add_entites(entities)
@@ -111,5 +128,124 @@ class HCProgram(HCSelect):
         selected_program = self._runtime_data.appliance.programs[self._rev_programs[option]]
         if selected_program.execution in (Execution.SELECT_ONLY, Execution.SELECT_AND_START):
             await selected_program.select()
+            await async_disable_storage_by_default(self._runtime_data.appliance)
+            await async_disable_storage_by_default(self._runtime_data.appliance, delay=0.5)
         elif selected_program.execution == Execution.START_ONLY:
             await selected_program.start()
+
+
+class HCDishwasherDelayedStart(HCEntity, SelectEntity):
+    """5-mode dishwasher delayed-start selector (smart schedule, immediate, +1h/+2h/+4h)."""
+
+    entity_description: HCSelectEntityDescription
+    _attr_should_poll = True
+
+    def __init__(
+        self,
+        entity_description: HCSelectEntityDescription,
+        runtime_data: HCData,
+    ) -> None:
+        super().__init__(entity_description, runtime_data)
+        self._attr_options = list(DISHWASHER_DELAY_OPTIONS)
+        self._current = DISHWASHER_DELAY_SMART
+        # Subscribe to OperationState and ProgramFinished so we reset back to default after a run
+        for extra_key in (
+            "BSH.Common.Status.OperationState",
+            "BSH.Common.Event.ProgramFinished",
+        ):
+            if extra_key in runtime_data.appliance.entities:
+                self._entities.append(runtime_data.appliance.entities[extra_key])
+
+    @property
+    def available(self) -> bool:
+        # Keep the selector accessible even while powered off or idle; delay is applied on Start.
+        return (
+            self._runtime_data.coordinator.connected
+            or self._runtime_data.appliance.session.connected
+        )
+
+    @property
+    def options(self) -> list[str]:
+        return list(DISHWASHER_DELAY_OPTIONS)
+
+    @property
+    def current_option(self) -> str | None:
+        return self._current
+
+    def _calculate_delay_seconds(self, now: datetime | None = None) -> int:
+        now = now or datetime.now().astimezone()
+        if self._current == DISHWASHER_DELAY_SMART:
+            delay = calculate_smart_schedule_delay(
+                now,
+                self._runtime_data.smart_schedule_start,
+                self._runtime_data.smart_schedule_end,
+            )
+        else:
+            delay = DISHWASHER_FIXED_DELAY_SECONDS.get(self._current, 0)
+
+        if delay <= 0:
+            return 0
+
+        step = getattr(self._entity, "step", None)
+        step = step if step and step > 0 else 60
+        delay = int(round(delay / step) * step)
+
+        opt_min = getattr(self._entity, "min", None)
+        opt_max = getattr(self._entity, "max", None)
+        if opt_min is not None and delay < opt_min:
+            delay = int(opt_min)
+        if opt_max is not None and delay > opt_max:
+            delay = int(opt_max)
+        return max(0, int(delay))
+
+    def get_start_options(self, now: datetime | None = None) -> dict[int, int]:
+        """Build the start options dict keyed by StartInRelative UID."""
+        delay = self._calculate_delay_seconds(now)
+        if delay > 0:
+            return {self._entity.uid: delay}
+        if self._entity.value:
+            return {self._entity.uid: 0}
+        return {}
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        now = datetime.now().astimezone()
+        delay = self._calculate_delay_seconds(now)
+        scheduled_start = (
+            (now + timedelta(seconds=delay)).isoformat(timespec="minutes")
+            if delay > 0
+            else None
+        )
+        return {
+            "option_key": self.entity_description.entity,
+            "delay_seconds": delay,
+            "scheduled_start_time": scheduled_start,
+            "smart_schedule_window": (
+                f"{self._runtime_data.smart_schedule_start}"
+                f"-{self._runtime_data.smart_schedule_end}"
+            ),
+        }
+
+    async def async_select_option(self, option: str) -> None:
+        if option not in DISHWASHER_DELAY_OPTIONS:
+            raise HomeAssistantError(f"Unsupported dishwasher delay option: {option}")
+        self._current = option
+        self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._runtime_data.delay_options_fn = self.get_start_options
+
+    async def async_will_remove_from_hass(self) -> None:
+        await super().async_will_remove_from_hass()
+        if self._runtime_data.delay_options_fn == self.get_start_options:
+            self._runtime_data.delay_options_fn = None
+
+    async def callback(self, entity: Any) -> None:
+        name = getattr(entity, "name", "")
+        if (
+            name == "BSH.Common.Event.ProgramFinished"
+            and entity.value in {"Present", "Confirmed"}
+        ) or (name == "BSH.Common.Status.OperationState" and entity.value == "Finished"):
+            self._current = DISHWASHER_DELAY_SMART
+        await super().callback(entity)

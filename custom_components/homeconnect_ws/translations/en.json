@@ -218,6 +218,15 @@
       },
       "switch_hob_energy_consumption_indication": {
         "name": "Energy Consumption indication"
+      },
+      "switch_storage_function": {
+        "name": "Zeolite Storage"
+      },
+      "switch_smart_start_enabled": {
+        "name": "Smart Start (Native)"
+      },
+      "switch_auto_smart_start_enabled": {
+        "name": "Auto Smart Start"
       }
     },
     "binary_sensor": {
@@ -461,6 +470,12 @@
       },
       "binary_sensor_alarm_clock_elapsed": {
         "name": "Alarm Clock Elapsed"
+      },
+      "binary_sensor_storage_function_option": {
+        "name": "Zeolite Storage"
+      },
+      "binary_sensor_storage_function_active": {
+        "name": "Zeolite Storage Active"
       }
     },
     "sensor": {
@@ -1836,6 +1851,12 @@
       },
       "sensor_machinecare_remaining_runs": {
         "name": "MachineCare remaining runs"
+      },
+      "sensor_program_duration": {
+        "name": "Program Duration"
+      },
+      "sensor_storage_function_remaining_time": {
+        "name": "Zeolite Storage Remaining Time"
       }
     },
     "select": {
@@ -3412,11 +3433,11 @@
       "select_chiller_common_preset": {
         "name": "Chiller preset",
         "state": {
-          "meatfish": "29°F \uD83D\uDCA7 (Meat/Fish)",
-          "fruit": "32°F \uD83D\uDCA7 (Fruit)",
-          "vegetables": "32°F \uD83D\uDCA7\uD83D\uDCA7 (Vegetables)",
-          "beverages": "34°F \uD83D\uDCA7 (Beverages)",
-          "snacks": "40°F \uD83D\uDCA7 (Snacks/Misc.)",
+          "meatfish": "29°F 💧 (Meat/Fish)",
+          "fruit": "32°F 💧 (Fruit)",
+          "vegetables": "32°F 💧💧 (Vegetables)",
+          "beverages": "34°F 💧 (Beverages)",
+          "snacks": "40°F 💧 (Snacks/Misc.)",
           "custom": "Custom"
         }
       },
@@ -3482,6 +3503,16 @@
         "state": {
           "turnofflight": "Turn off",
           "keeplighton": "Keep on"
+        }
+      },
+      "select_dishwasher_delayed_start": {
+        "name": "Start Schedule",
+        "state": {
+          "smart_schedule": "Smart Schedule",
+          "immediate": "Start Immediately",
+          "delay_1h": "In 1 Hour",
+          "delay_2h": "In 2 Hours",
+          "delay_4h": "In 4 Hours"
         }
       }
     },
@@ -3682,6 +3713,18 @@
     },
     "not_connected": {
       "message": "Client is not Connected"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Smart Schedule Settings",
+        "description": "Configure the dishwasher Smart Schedule window (default 22:00-06:00)",
+        "data": {
+          "smart_schedule_start": "Smart schedule start time (HH:MM)",
+          "smart_schedule_end": "Smart schedule end time (HH:MM)"
+        }
+      }
     }
   }
 }

@@ -14,7 +14,13 @@ from zipfile import ZipFile
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.components.file_upload import process_uploaded_file
-from homeassistant.config_entries import SOURCE_IGNORE, ConfigFlow
+from homeassistant.config_entries import (
+    SOURCE_IGNORE,
+    ConfigEntry,
+    ConfigFlow,
+    OptionsFlow,
+)
+from homeassistant.core import callback
 from homeassistant.const import (
     CONF_DEVICE,
     CONF_DEVICE_ID,
@@ -48,6 +54,10 @@ from .const import (
     CONF_FILE,
     CONF_MANUAL_HOST,
     CONF_PSK,
+    CONF_SMART_SCHEDULE_END,
+    CONF_SMART_SCHEDULE_END_DEFAULT,
+    CONF_SMART_SCHEDULE_START,
+    CONF_SMART_SCHEDULE_START_DEFAULT,
     DOMAIN,
 )
 
@@ -125,6 +135,12 @@ class HomeConnectConfigFlow(ConfigFlow, domain=DOMAIN):
     """HomeConnect Config flow."""
 
     VERSION = 2
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Create the options flow."""
+        return HomeConnectOptionsFlow(config_entry)
 
     def __init__(self) -> None:
         super().__init__()
@@ -397,3 +413,35 @@ class HomeConnectConfigFlow(ConfigFlow, domain=DOMAIN):
             return await self.async_step_upload()
         except KeyError:
             return self.async_abort(reason="invalid_discovery_info")
+
+
+class HomeConnectOptionsFlow(OptionsFlow):
+    """Options flow for Home Connect Local."""
+
+    def __init__(self, config_entry: ConfigEntry) -> None:
+        self._config_entry = config_entry
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Manage smart schedule options."""
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_SMART_SCHEDULE_START,
+                    default=self._config_entry.options.get(
+                        CONF_SMART_SCHEDULE_START, CONF_SMART_SCHEDULE_START_DEFAULT
+                    ),
+                ): cv.string,
+                vol.Optional(
+                    CONF_SMART_SCHEDULE_END,
+                    default=self._config_entry.options.get(
+                        CONF_SMART_SCHEDULE_END, CONF_SMART_SCHEDULE_END_DEFAULT
+                    ),
+                ): cv.string,
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

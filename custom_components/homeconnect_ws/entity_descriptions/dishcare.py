@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import (
     SensorDeviceClass,
 )
 from homeassistant.components.switch import SwitchDeviceClass
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, UnitOfTime
+
+from custom_components.homeconnect_ws.const import DISHWASHER_DELAY_OPTIONS
 
 from .descriptions_definitions import (
     HCBinarySensorEntityDescription,
@@ -16,6 +20,26 @@ from .descriptions_definitions import (
     HCSwitchEntityDescription,
     _EntityDescriptionsDefinitionsType,
 )
+
+if TYPE_CHECKING:
+    from homeconnect_websocket import HomeAppliance
+
+
+def generate_dishwasher_delayed_start(
+    appliance: HomeAppliance,
+) -> HCSelectEntityDescription | None:
+    """Create the 5-mode delayed-start select entity for dishwashers."""
+    is_dishwasher = appliance.info.get("type") == "Dishwasher" or any(
+        key.startswith("Dishcare.Dishwasher.") for key in appliance.entities
+    )
+    if is_dishwasher and "BSH.Common.Option.StartInRelative" in appliance.entities:
+        return HCSelectEntityDescription(
+            key="select_dishwasher_delayed_start",
+            entity="BSH.Common.Option.StartInRelative",
+            options=list(DISHWASHER_DELAY_OPTIONS),
+            has_state_translation=True,
+        )
+    return None
 
 DISHCARE_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
     "binary_sensor": [
@@ -34,6 +58,16 @@ DISHCARE_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
         HCBinarySensorEntityDescription(
             key="binary_sensor_pretreatment_active",
             entity="Dishcare.Dishwasher.Option.Pretreatment",
+        ),
+        HCBinarySensorEntityDescription(
+            key="binary_sensor_storage_function_option",
+            entity="Dishcare.Dishwasher.Option.StorageFunction",
+        ),
+        HCBinarySensorEntityDescription(
+            key="binary_sensor_storage_function_active",
+            entity="Dishcare.Dishwasher.Event.StorageFunctionActive",
+            value_on={"Present", "Confirmed"},
+            value_off={"Off"},
         ),
         HCBinarySensorEntityDescription(
             key="binary_sensor_eco_dry_active",
@@ -295,7 +329,15 @@ DISHCARE_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
             key="sensor_machinecare_remaining_runs",
             entity="Dishcare.Dishwasher.Status.MachineCareReminder.RemainingProgramRuns",
         ),
+        HCSensorEntityDescription(
+            key="sensor_storage_function_remaining_time",
+            entity="Dishcare.Dishwasher.Status.StorageFunctionRemainingTime",
+            device_class=SensorDeviceClass.DURATION,
+            native_unit_of_measurement=UnitOfTime.SECONDS,
+            suggested_unit_of_measurement=UnitOfTime.HOURS,
+        ),
     ],
+    "dishwasher_delayed_start": [generate_dishwasher_delayed_start],
     "switch": [
         HCSwitchEntityDescription(
             key="switch_extra_dry_option",
@@ -369,6 +411,11 @@ DISHCARE_ENTITY_DESCRIPTIONS: _EntityDescriptionsDefinitionsType = {
         HCSwitchEntityDescription(
             key="switch_pretreatment",
             entity="Dishcare.Dishwasher.Option.Pretreatment",
+            device_class=SwitchDeviceClass.SWITCH,
+        ),
+        HCSwitchEntityDescription(
+            key="switch_storage_function",
+            entity="Dishcare.Dishwasher.Option.StorageFunction",
             device_class=SwitchDeviceClass.SWITCH,
         ),
     ],
