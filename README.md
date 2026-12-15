@@ -40,8 +40,6 @@
 
 ### 方式一：通过 HACS 安装（推荐）
 
-> **注意**：本仓库在 `hacs.json` 中启用了 `zip_release: true`，首次通过 HACS 安装前请确认仓库的 [Releases](https://github.com/FpTeXb/homeconnect_local_hass/releases) 中已发布至少一个包含 `homeconnect_ws.zip` 的版本。
-
 1. 在 Home Assistant 中打开 **HACS** → 右上角菜单 → **自定义存储库（Custom repositories）**。
 2. 添加仓库地址：`https://github.com/FpTeXb/homeconnect_local_hass`，类别选择 **集成（Integration）**。
 3. 点击下方快捷按钮或在 HACS 中搜索 **Home Connect Local** 并下载安装：
